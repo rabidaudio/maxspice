@@ -1,0 +1,89 @@
+## ltspice
+
+Works seamlessly in ltspice. Unfortunately interface really sucks.
+
+1. Set voltage source param to `wavefile=path` (ctrl-right click)
+2. Add `.wave path bitdepth samplerate measurement` e.g. `.wave export.wav 16 44.1k V(out)`
+3. Run transient analysis (`.tran [nsec]`)
+
+src: https://www.analog.com/en/resources/media-center/videos/5579265677001.html
+
+Not realtime. Could potentially export KiCad netlists to ltspice.
+
+## ngspice wrapper
+
+> Since version 42 ngspice offers the capability to integrate digital circuit blocks contained in C-coded independent processes into its mixed-signal netlist for efficient co-simulation. The C code is compiled with gcc. The external processes are started via the new code model d_process. The communication between ngspice/d_process and the processes running is handled by pipes. The digital contents, interfaced to the event-based ngspice/XSPICE simulation, may also become part of an analog or mixed-signal ngspice netlist. See the ngspice manual at chapters 8.4.24 and 10.3.4. A short intro is available as a pdf. The d_process code model originally has been developed by Uros Platise from Isotel, see his web page with a motor controller example. 
+
+https://ngspice.sourceforge.io/extras.html
+
+Did not investigate further.
+
+## ngspice WAV
+
+A fork exists of ngspice to support `.sndparam` and `.sndprint` directives, as originally
+prototyped here:
+
+    http://gareus.org/oss/spicesound/start
+    http://gareus.org/oss/spicesound/examples
+
+As of dec 2025 (version 45.2), code is on a separate branch `hv-wave-45.2` and must be manually compiled.
+
+```bash
+brew rm ngspice
+HOMEBREW_NO_INSTALL_FROM_API=1 EDTIOR=nano brew edit --formula ngspice
+HOMEBREW_NO_INSTALL_FROM_API=1 brew install --build-from-source --verbose --debug ngspice
+# add libsndfile to dependencies
+# change branch to hv-wave-45.2
+HOMEBREW_NO_INSTALL_FROM_API=1 brew reinstall --build-from-source ngspice
+```
+
+Use KiCad simulator functionality to generate netlists and run simulations:
+
+    https://ngspice.sourceforge.io/ngspice-eeschema.html
+
+
+Annoyingly the mac version of ngspice (both official from brew, port, and this fork) do not give a proper terminal prompt (probably a curses/readline issue)?
+
+Tested in ubuntu vm using a 20 - 20k sin chirp over 5s generated in Audacity
+
+```cir
+.title KiCad schematic
+C1 OUT 0 100n
+R1 IN OUT 1k
+V1 IN 0 DC 0 AC 1 0 file /home/julien/chirp.wav
+V1 IN 0 file /home/julien/chirp.wav snd 0 0 1 0 0 1
+.end
+```
+
+```bash
+./ngspice-audio passivelp.cur
+tran 2.08333e-06 5.0 0 2.08333e-06
+sndparam output.wav
+sndprint v(out)
+```
+
+Since this works in linux, presumably cross-compiled mac version would also work. How to handle real-time is unclear. 
+
+
+# Max MSP - custom External
+
+https://docs.cycling74.com/userguide/externals/
+https://cycling74.com/downloads/sdk
+
+
+```bash
+git clone https://github.com/Cycling74/max-sdk.git --recursive
+cd max-sdk
+mkdir build
+cd build
+CMAKE_C_COMPILER=`which clang` cmake -G Xcode ..
+cmake --build .
+```
+
+# LiveSPICE
+
+Designed for this, allows exports to VST (which Max can run with `vst~`), however UI is windows-only. It's also x86/x64-only, so no emulator.
+
+Could potentially fork work and re-implement in Electron.
+
+Installed on Coven NUC. Clunky interface but functional. Unable to test audio without interface.
